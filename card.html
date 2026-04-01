@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Photo Card Diary</title>
+    <style>
+        :root {
+            --bg: #f8f9fa;
+            --text: #2d3436;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Helvetica Neue", "Segoe UI", sans-serif;
+            background-color: var(--bg);
+            color: var(--text);
+            margin: 0; padding: 20px;
+            display: flex; flex-direction: column; align-items: center;
+        }
+
+        .container { width: 100%; max-width: 450px; }
+
+        /* 入力エリア */
+        .input-card {
+            background: white; border-radius: 20px; padding: 20px;
+            box-shadow: 0 10px 25px rgba(0,0,0,0.05); margin-bottom: 30px;
+        }
+
+        textarea {
+            width: 100%; border: none; font-size: 16px; resize: none; outline: none;
+            margin-bottom: 15px; box-sizing: border-box;
+        }
+
+        .controls { display: flex; justify-content: space-between; align-items: center; }
+
+        /* 写真選択ボタンの装飾 */
+        .photo-btn {
+            background: #eee; border-radius: 10px; padding: 10px; cursor: pointer;
+            font-size: 20px; display: flex; align-items: center;
+        }
+
+        #fileInput { display: none; }
+
+        .save-btn {
+            background: #000; color: #fff; border: none; padding: 12px 25px;
+            border-radius: 30px; font-weight: bold;
+        }
+
+        /* 日記カード */
+        .card {
+            position: relative; width: 100%; height: 250px;
+            border-radius: 20px; margin-bottom: 20px; overflow: hidden;
+            display: flex; flex-direction: column; justify-content: flex-end;
+            box-shadow: 0 8px 20px rgba(0,0,0,0.15);
+            background-size: cover; background-position: center;
+            animation: fadeIn 0.6s ease;
+        }
+
+        /* 画像がない場合のデフォルト背景 */
+        .no-image { background: linear-gradient(45deg, #a8edea 0%, #fed6e3 100%); }
+
+        .card-overlay {
+            background: linear-gradient(transparent, rgba(0,0,0,0.7));
+            padding: 20px; color: white;
+        }
+
+        .card-date { font-size: 12px; opacity: 0.8; margin-bottom: 5px; }
+        .card-text { font-size: 18px; font-weight: bold; }
+
+        /* 削除ボタン */
+        .delete-btn {
+            position: absolute; top: 15px; right: 15px;
+            background: rgba(255,255,255,0.3); color: white;
+            border: none; border-radius: 50%; width: 30px; height: 30px;
+            backdrop-filter: blur(5px); font-size: 14px;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(20px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <div class="input-card">
+        <textarea id="diaryInput" rows="2" placeholder="今の気持ちは？"></textarea>
+        <div class="controls">
+            <label class="photo-btn">
+                📸 <input type="file" id="fileInput" accept="image/*" onchange="previewImage()">
+            </label>
+            <button class="save-btn" onclick="saveDiary()">記録する</button>
+        </div>
+        <div id="status" style="font-size:12px; margin-top:10px; color:#666;"></div>
+    </div>
+
+    <div id="diaryContainer"></div>
+</div>
+
+<script>
+    let selectedImageData = "";
+
+    window.onload = loadDiaries;
+
+    // 画像を選択した時に文字列に変換して保持
+    function previewImage() {
+        const file = document.getElementById('fileInput').files[0];
+        const reader = new FileReader();
+        reader.onloadend = function() {
+            selectedImageData = reader.result;
+            document.getElementById('status').innerText = "✅ 写真をセットしました";
+        }
+        if (file) reader.readAsDataURL(file);
+    }
+
+    function saveDiary() {
+        const text = document.getElementById('diaryInput').value;
+        if (!text && !selectedImageData) return;
+
+        const diaries = JSON.parse(localStorage.getItem('photoDiaries') || "[]");
+        const newEntry = {
+            id: Date.now(),
+            date: new Date().toLocaleDateString(),
+            content: text,
+            image: selectedImageData
+        };
+
+        diaries.unshift(newEntry);
+        localStorage.setItem('photoDiaries', JSON.stringify(diaries));
+        
+        // リセット
+        document.getElementById('diaryInput').value = "";
+        selectedImageData = "";
+        document.getElementById('status').innerText = "";
+        loadDiaries();
+    }
+
+    function loadDiaries() {
+        const diaries = JSON.parse(localStorage.getItem('photoDiaries') || "[]");
+        const container = document.getElementById('diaryContainer');
+        container.innerHTML = "";
+
+        diaries.forEach(item => {
+            const card = document.createElement('div');
+            card.className = 'card' + (item.image ? '' : ' no-image');
+            if (item.image) card.style.backgroundImage = `url(${item.image})`;
+
+            card.innerHTML = `
+                <button class="delete-btn" onclick="deleteDiary(${item.id})">✕</button>
+                <div class="card-overlay">
+                    <div class="card-date">${item.date}</div>
+                    <div class="card-text">${item.content}</div>
+                </div>
+            `;
+            container.appendChild(card);
+        });
+    }
+
+    function deleteDiary(id) {
+        if (!confirm("このカードを削除してもいいですか？")) return;
+        let diaries = JSON.parse(localStorage.getItem('photoDiaries') || "[]");
+        diaries = diaries.filter(item => item.id !== id);
+        localStorage.setItem('photoDiaries', JSON.stringify(diaries));
+        loadDiaries();
+    }
+</script>
+
+</body>
+</html>
